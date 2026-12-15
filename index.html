@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MicroForge – Browser IDE &amp; Flasher</title>
+<meta name="description" content="Free browser IDE to write, version, share and flash code to ESP32, Arduino Uno and Raspberry Pi boards.">
+<meta name="theme-color" content="#0f1720">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <button id="btnMenu" class="icon-btn only-mobile" title="Menu">☰</button>
+  <div class="brand"><img src="icon.svg" alt="" width="26" height="26"><span>MicroForge</span></div>
+  <span id="projNum" class="pill" title="Project number"></span>
+  <input id="projName" class="proj-name" value="Project" spellcheck="false" aria-label="Project name">
+  <select id="boardSel" title="Target board"></select>
+  <div class="spacer"></div>
+  <button id="btnCheck" class="btn" title="Quick check for simple mistakes">✓ Check</button>
+  <button id="btnSave" class="btn" title="Save version (Ctrl+S)">💾 Save</button>
+  <button id="btnShare" class="btn" title="Copy share link">🔗</button>
+  <button id="btnFlash" class="btn primary" title="Upload to board">⚡ Upload</button>
+  <button id="btnTheme" class="icon-btn" title="Toggle theme">🌓</button>
+</header>
+
+<div class="layout">
+  <aside id="sidebar" class="sidebar">
+    <nav class="tabs" id="sideTabs">
+      <button data-tab="projects" class="active">Projects</button>
+      <button data-tab="history">History</button>
+      <button data-tab="templates">Examples</button>
+    </nav>
+
+    <section id="tab-projects" class="tabpane active">
+      <div class="row">
+        <button id="btnNew" class="btn small primary">+ New project</button>
+        <button id="btnImport" class="btn small">⬆ Upload files</button>
+        <button id="btnExport" class="btn small">Backup</button>
+        <input id="fileImport" type="file" multiple hidden>
+      </div>
+      <input id="projFilter" class="filter" placeholder="Search projects…">
+      <ul id="projList" class="list"></ul>
+    </section>
+
+    <section id="tab-history" class="tabpane">
+      <p class="hint">Every save and every upload is kept. Click a version to compare it with your current file.</p>
+      <ul id="histList" class="list"></ul>
+    </section>
+
+    <section id="tab-templates" class="tabpane">
+      <p class="hint">Example code for the selected board. Opens as a new project.</p>
+      <ul id="tplList" class="list"></ul>
+    </section>
+  </aside>
+
+  <main class="main">
+    <div class="editor-bar">
+      <div id="fileTabs" class="file-tabs"></div>
+      <button id="btnAddFile" class="btn small" title="New file">+ File</button>
+      <button id="btnUploadFiles" class="btn small" title="Add files from your computer / phone">⬆ Files</button>
+      <input id="fileAdd" type="file" multiple hidden>
+      <button id="btnReadme" class="btn small" title="Explain my code in a README">📘 README</button>
+      <button id="btnZip" class="btn small" title="Download the whole project as .zip">⬇ Zip</button>
+    </div>
+    <div class="editor-bar sub">
+      <span id="langBadge" class="badge">C++</span>
+      <span id="dirty" class="muted"></span>
+      <div class="spacer"></div>
+      <button id="btnCloseDiff" class="btn small" hidden>✕ Close diff</button>
+      <button id="btnRestore" class="btn small" hidden>↩ Restore this version</button>
+    </div>
+    <div id="editor" class="editor"></div>
+    <div id="diff" class="editor" hidden></div>
+
+    <div class="panel">
+      <nav class="tabs" id="panelTabs">
+        <button data-p="log" class="active">Output</button>
+        <button data-p="serial">Serial monitor</button>
+        <button data-p="plot">Plotter</button>
+        <button data-p="firmware">Firmware</button>
+        <button data-p="pins">Pinout</button>
+        <button data-p="tools">Tools</button>
+        <button data-p="limits">Limits</button>
+      </nav>
+
+      <div id="p-log" class="ppane active"><pre id="log" class="log"></pre></div>
+
+      <div id="p-serial" class="ppane">
+        <div class="row">
+          <button id="btnSerConnect" class="btn small">Connect</button>
+          <select id="serBaud" class="small-sel">
+            <option>9600</option><option>19200</option><option>38400</option><option>57600</option>
+            <option selected>115200</option><option>230400</option><option>460800</option>
+          </select>
+          <button id="btnSerClear" class="btn small">Clear</button>
+          <label class="chk"><input type="checkbox" id="serAuto" checked> Auto-scroll</label>
+          <label class="chk"><input type="checkbox" id="serTime"> Timestamps</label>
+        </div>
+        <pre id="serOut" class="log"></pre>
+        <form id="serForm" class="row">
+          <input id="serIn" class="filter" placeholder="Send to board…" autocomplete="off">
+          <select id="serEol" class="small-sel"><option value="\n">LF</option><option value="\r\n">CRLF</option><option value="">None</option></select>
+          <button class="btn small">Send</button>
+        </form>
+      </div>
+
+      <div id="p-plot" class="ppane">
+        <p class="hint">Serial Plotter: connect in the Serial monitor tab and print numbers like <code>Serial.println(value);</code> or <code>a:1,b:2</code>.</p>
+        <canvas id="plot" class="plot"></canvas>
+        <div class="row"><button id="btnPlotClear" class="btn small">Clear plot</button><span id="plotLegend" class="muted"></span></div>
+      </div>
+
+      <div id="p-firmware" class="ppane">
+        <p id="fwHelp" class="hint"></p>
+        <div id="drop" class="drop">Drop a compiled firmware file here or <u>browse</u><input id="fwFile" type="file" hidden></div>
+        <div class="row">
+          <label id="offsetWrap" class="chk">Flash offset <input id="fwOffset" class="small-in" value="0x10000"></label>
+          <span id="fwInfo" class="muted"></span>
+        </div>
+      </div>
+
+      <div id="p-pins" class="ppane"><div id="pinBody"></div></div>
+
+      <div id="p-tools" class="ppane">
+        <div class="row">
+          <button id="btnLines" class="btn small">Code stats</button>
+          <button id="btnFormat" class="btn small">Format code</button>
+          <button id="btnCopyCmd" class="btn small">Copy CLI upload command</button>
+          <button id="btnInstall" class="btn small" hidden>📲 Install app</button>
+          <label class="chk"><input type="checkbox" id="autoReadme" checked> Auto-update README on Save</label>
+        </div>
+        <pre id="toolOut" class="log"></pre>
+      </div>
+
+      <div id="p-limits" class="ppane">
+        <ul class="limits">
+          <li><b>No real compiler.</b> A browser cannot build Arduino C++. Build with Arduino IDE or the GitHub Action, then drop the <code>.bin</code> / <code>.hex</code> file in the Firmware tab.</li>
+          <li><b>“Check” is simple.</b> It only finds easy mistakes (missing brackets, no setup/loop). It is not a compiler.</li>
+          <li><b>README is not AI.</b> It is made with simple rules. It can miss things or be wrong. Read it before you trust it.</li>
+          <li><b>Chrome or Edge only</b> for USB upload (needs HTTPS + Web Serial). Not Firefox, not iPhone.</li>
+          <li><b>Raspberry Pi (full)</b> cannot be flashed from a browser. You copy the file with SSH.</li>
+          <li><b>Pico</b> must have MicroPython installed first. Only plain files (no folders) are uploaded.</li>
+          <li><b>Your data is in your browser.</b> Clearing browser data deletes projects. Use <b>Backup</b> often. Nothing syncs between devices.</li>
+          <li><b>Size limit</b> is about 5 MB for all code and history. Very big projects may fill it.</li>
+          <li><b>No login, no teams, no GitHub sync</b> inside the app. Share links keep code in the URL, so long code may not fit.</li>
+        </ul>
+      </div>
+    </div>
+  </main>
+</div>
+
+<dialog id="dlgNew" class="dlg">
+  <form method="dialog" id="formNew">
+    <h3>New project</h3>
+    <label>Name <input id="newName" class="filter" autocomplete="off"></label>
+    <label>Board <select id="newBoard"></select></label>
+    <label>Start from <select id="newTpl"></select></label>
+    <p class="hint">Leave the name empty and it becomes the next number: Project 1, Project 2, … (numbers are never reused, even after you delete).</p>
+    <div class="row end"><button value="cancel" class="btn" type="button" id="newCancel">Cancel</button><button class="btn primary" value="ok">Create</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlgShare" class="dlg">
+  <form method="dialog" id="formShare">
+    <h3>Share project</h3>
+    <p id="shareMsg" class="hint"></p>
+    <ul id="shareList" class="limits"></ul>
+    <label class="chk"><input type="checkbox" id="shareHide"> Hide private info (use placeholders)</label>
+    <p class="hint">Found with simple rules, not AI. Always glance at the code before sharing.</p>
+    <div class="row end"><button type="button" class="btn" id="shareCancel">Cancel</button><button class="btn primary" value="ok">Copy link</button></div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast"></div>
+<div id="scrim" class="scrim" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.52.0/min/vs/loader.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
