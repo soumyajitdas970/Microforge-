@@ -1,1 +1,45 @@
+# Free cloud compiler. Put this file at .github/workflows/compile.yml in your repo.
+# Put sketches in sketches/<name>/<name>.ino  (export from MicroForge with "⬇ Source").
+# Every push builds them; download the .bin / .hex from the run's "Artifacts" and drop it in MicroForge.
+name: Compile sketches
+on:
+  push:
+    paths: ["sketches/**"]
+  workflow_dispatch:
 
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - fqbn: esp32:esp32:esp32
+            core: esp32:esp32
+            index: https://espressif.github.io/arduino-esp32/package_esp32_index.json
+            tag: esp32
+          - fqbn: arduino:avr:uno
+            core: arduino:avr
+            index: ""
+            tag: uno
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/setup-arduino-cli@v2
+      - name: Install core
+        run: |
+          arduino-cli config init
+          if [ -n "${{ matrix.index }}" ]; then arduino-cli config add board_manager.additional_urls "${{ matrix.index }}"; fi
+          arduino-cli core update-index
+          arduino-cli core install ${{ matrix.core }}
+      - name: Compile every sketch
+        run: |
+          for d in sketches/*/; do
+            n=$(basename "$d")
+            arduino-cli compile --fqbn ${{ matrix.fqbn }} --output-dir "out/${{ matrix.tag }}/$n" "$d"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware-${{ matrix.tag }}
+          path: |
+            out/**/*.bin
+            out/**/*.hex
+            
